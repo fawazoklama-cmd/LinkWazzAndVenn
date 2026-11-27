@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "ProfileSettings": {
+      "title": "ProfileSettings",
+      "description": "Shared public profile configuration for Wazz & Venn.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 600 },
+        "statusText": { "type": "string", "maxLength": 80 },
+        "profileImage": { "type": "string", "maxLength": 1024 },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 300 },
+        "profileSlug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "username", "profileSlug"]
+    },
+    "ThemeSettings": {
+      "title": "ThemeSettings",
+      "description": "Visual theme and layout settings for the public LinkWazzAndVenn page.",
+      "type": "object",
+      "properties": {
+        "primaryColor": { "type": "string", "maxLength": 32 },
+        "secondaryColor": { "type": "string", "maxLength": 32 },
+        "backgroundColor": { "type": "string", "maxLength": 32 },
+        "surfaceColor": { "type": "string", "maxLength": 32 },
+        "textColor": { "type": "string", "maxLength": 32 },
+        "buttonColor": { "type": "string", "maxLength": 32 },
+        "borderColor": { "type": "string", "maxLength": 32 },
+        "fontFamily": { "type": "string", "enum": ["Plus Jakarta Sans", "Outfit", "DM Sans", "Poppins"] },
+        "buttonStyle": { "type": "string", "enum": ["rounded", "pill", "square", "shadow", "outline"] },
+        "backgroundType": { "type": "string", "enum": ["solid", "gradient", "image"] },
+        "backgroundValue": { "type": "string", "maxLength": 1024 },
+        "layoutWidth": { "type": "string", "enum": ["compact", "standard", "wide"] },
+        "avatarSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "linkSpacing": { "type": "string", "enum": ["tight", "normal", "relaxed"] },
+        "galleryLayout": { "type": "string", "enum": ["grid", "bento"] },
+        "profileAlign": { "type": "string", "enum": ["center", "left"] },
+        "themeMode": { "type": "string", "enum": ["light", "dark", "system"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["primaryColor", "fontFamily", "buttonStyle", "themeMode"]
+    },
+    "GeneralSettings": {
+      "title": "GeneralSettings",
+      "description": "Site-wide settings including maintenance mode and primary domain URL.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "customDomain": { "type": "string", "maxLength": 255 },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "showSearchBar": { "type": "boolean" },
+        "showPhotoGallery": { "type": "boolean" },
+        "showVideoGallery": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "maintenanceMode"]
+    },
+    "LinkItem": {
+      "title": "LinkItem",
+      "description": "A social or custom link displayed on the public page.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["social", "custom"] },
+        "category": { "type": "string", "enum": ["Social Media", "Websites", "Projects", "Gaming", "Other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "description": { "type": "string", "maxLength": 240 },
+        "platform": { "type": "string", "maxLength": 60 },
+        "icon": { "type": "string", "maxLength": 60 },
+        "thumbnail": { "type": "string", "maxLength": 1024 },
+        "color": { "type": "string", "maxLength": 32 },
+        "isActive": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "order": { "type": "number" },
+        "clicks": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "title", "url", "isActive", "order"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "A photo or video entry in the LinkWazzAndVenn gallery.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["photo", "video"] },
+        "sourceType": { "type": "string", "enum": ["upload", "youtube", "external"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "storagePath": { "type": "string", "maxLength": 512 },
+        "mediaUrl": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1024 },
+        "order": { "type": "number" },
+        "isVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "mediaUrl", "order", "isVisible"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-respecting page view or link click event.",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["page_view", "link_click"] },
+        "dateKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "linkId": { "type": "string", "maxLength": 128 },
+        "linkTitle": { "type": "string", "maxLength": 120 },
+        "anonymousVisitorId": { "type": "string", "maxLength": 80 },
+        "deviceCategory": { "type": "string", "enum": ["mobile", "tablet", "desktop", "tv"] },
+        "referrerDomain": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "dateKey", "anonymousVisitorId", "deviceCategory", "timestamp"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin role record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ProfileSettings" },
+      "description": "Publicly readable settings documents (profile, theme, general); admin-only writes."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/LinkItem" },
+      "description": "Social and custom links; active links publicly readable, admin-only writes."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "Photo and video gallery items; visible items publicly readable, admin-only writes."
+    },
+    "/analytics/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Write-once anonymous analytics events; admin-only reads."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin records."
+    }
+  }
+}

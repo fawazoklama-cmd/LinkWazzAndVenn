@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'fawazoklama@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidProfileSettings(data) {
+      return data.keys().hasAll(['displayName', 'username', 'profileSlug', 'updatedAt'])
+        && data.keys().hasOnly([
+          'displayName', 'username', 'bio', 'description', 'statusText',
+          'profileImage', 'seoTitle', 'seoDescription', 'profileSlug', 'updatedAt'
+        ])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 50
+        && data.profileSlug is string && data.profileSlug.size() >= 1 && data.profileSlug.size() <= 64
+        && data.profileSlug.matches('^[a-z0-9-]+$')
+        && isOptString(data, 'bio', 240)
+        && isOptString(data, 'description', 600)
+        && isOptString(data, 'statusText', 80)
+        && isOptString(data, 'profileImage', 1024)
+        && isOptString(data, 'seoTitle', 120)
+        && isOptString(data, 'seoDescription', 300)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidThemeSettings(data) {
+      return data.keys().hasAll(['primaryColor', 'fontFamily', 'buttonStyle', 'themeMode', 'updatedAt'])
+        && data.keys().hasOnly([
+          'primaryColor', 'secondaryColor', 'backgroundColor', 'surfaceColor',
+          'textColor', 'buttonColor', 'borderColor', 'fontFamily', 'buttonStyle',
+          'backgroundType', 'backgroundValue', 'layoutWidth', 'avatarSize',
+          'linkSpacing', 'galleryLayout', 'profileAlign', 'themeMode', 'updatedAt'
+        ])
+        && data.primaryColor is string && data.primaryColor.size() <= 32
+        && isOptString(data, 'secondaryColor', 32)
+        && isOptString(data, 'backgroundColor', 32)
+        && isOptString(data, 'surfaceColor', 32)
+        && isOptString(data, 'textColor', 32)
+        && isOptString(data, 'buttonColor', 32)
+        && isOptString(data, 'borderColor', 32)
+        && data.fontFamily is string && data.fontFamily in ['Plus Jakarta Sans', 'Outfit', 'DM Sans', 'Poppins']
+        && data.buttonStyle is string && data.buttonStyle in ['rounded', 'pill', 'square', 'shadow', 'outline']
+        && (!( 'backgroundType' in data ) || (data.backgroundType is string && data.backgroundType in ['solid', 'gradient', 'image']))
+        && isOptString(data, 'backgroundValue', 1024)
+        && (!( 'layoutWidth' in data ) || (data.layoutWidth is string && data.layoutWidth in ['compact', 'standard', 'wide']))
+        && (!( 'avatarSize' in data ) || (data.avatarSize is string && data.avatarSize in ['sm', 'md', 'lg']))
+        && (!( 'linkSpacing' in data ) || (data.linkSpacing is string && data.linkSpacing in ['tight', 'normal', 'relaxed']))
+        && (!( 'galleryLayout' in data ) || (data.galleryLayout is string && data.galleryLayout in ['grid', 'bento']))
+        && (!( 'profileAlign' in data ) || (data.profileAlign is string && data.profileAlign in ['center', 'left']))
+        && data.themeMode is string && data.themeMode in ['light', 'dark', 'system']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGeneralSettings(data) {
+      return data.keys().hasAll(['siteName', 'maintenanceMode', 'updatedAt'])
+        && data.keys().hasOnly([
+          'siteName', 'tagline', 'customDomain', 'maintenanceMode',
+          'maintenanceMessage', 'showSearchBar', 'showPhotoGallery',
+          'showVideoGallery', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80
+        && isOptString(data, 'tagline', 140)
+        && isOptString(data, 'customDomain', 255)
+        && data.maintenanceMode is bool
+        && isOptString(data, 'maintenanceMessage', 300)
+        && isOptBool(data, 'showSearchBar')
+        && isOptBool(data, 'showPhotoGallery')
+        && isOptBool(data, 'showVideoGallery')
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSettingsDoc(settingId, data) {
+      return (settingId == 'profile' && isValidProfileSettings(data))
+        || (settingId == 'theme' && isValidThemeSettings(data))
+        || (settingId == 'general' && isValidGeneralSettings(data));
+    }
+
+    function isValidLinkItem(data) {
+      return data.keys().hasAll(['kind', 'category', 'title', 'url', 'icon', 'isActive', 'isFeatured', 'order', 'clicks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'kind', 'category', 'title', 'url', 'description', 'platform',
+          'icon', 'thumbnail', 'color', 'isActive', 'isFeatured', 'order',
+          'clicks', 'startDate', 'endDate', 'createdAt', 'updatedAt'
+        ])
+        && data.kind is string && data.kind in ['social', 'custom']
+        && data.category is string && data.category in ['Social Media', 'Websites', 'Projects', 'Gaming', 'Other']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1024
+        && isOptString(data, 'description', 240)
+        && isOptString(data, 'platform', 60)
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 60
+        && isOptString(data, 'thumbnail', 1024)
+        && isOptString(data, 'color', 32)
+        && data.isActive is bool
+        && data.isFeatured is bool
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.clicks is number && data.clicks >= 0
+        && isOptString(data, 'startDate', 40)
+        && isOptString(data, 'endDate', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMediaItem(data) {
+      return data.keys().hasAll(['type', 'sourceType', 'title', 'mediaUrl', 'order', 'isVisible', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'type', 'sourceType', 'title', 'caption', 'storagePath',
+          'mediaUrl', 'thumbnailUrl', 'order', 'isVisible', 'createdAt', 'updatedAt'
+        ])
+        && data.type is string && data.type in ['photo', 'video']
+        && data.sourceType is string && data.sourceType in ['upload', 'youtube', 'external']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isOptString(data, 'caption', 300)
+        && isOptString(data, 'storagePath', 512)
+        && data.mediaUrl is string && data.mediaUrl.size() >= 1 && data.mediaUrl.size() <= 1024
+        && isOptString(data, 'thumbnailUrl', 1024)
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.isVisible is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventType', 'dateKey', 'anonymousVisitorId', 'deviceCategory', 'referrerDomain', 'timestamp'])
+        && data.keys().hasOnly([
+          'eventType', 'dateKey', 'linkId', 'linkTitle',
+          'anonymousVisitorId', 'deviceCategory', 'referrerDomain', 'timestamp'
+        ])
+        && data.eventType is string && data.eventType in ['page_view', 'link_click']
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isOptString(data, 'linkId', 128)
+        && isOptString(data, 'linkTitle', 120)
+        && data.anonymousVisitorId is string && data.anonymousVisitorId.size() >= 1 && data.anonymousVisitorId.size() <= 80
+        && data.deviceCategory is string && data.deviceCategory in ['mobile', 'tablet', 'desktop', 'tv']
+        && data.referrerDomain is string && data.referrerDomain.size() <= 120
+        && data.timestamp == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId in ['profile', 'theme', 'general'];
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSettingsDoc(settingId, incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidSettingsDoc(settingId, incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'username', 'bio', 'description', 'statusText',
+          'profileImage', 'seoTitle', 'seoDescription', 'profileSlug',
+          'primaryColor', 'secondaryColor', 'backgroundColor', 'surfaceColor',
+          'textColor', 'buttonColor', 'borderColor', 'fontFamily', 'buttonStyle',
+          'backgroundType', 'backgroundValue', 'layoutWidth', 'avatarSize',
+          'linkSpacing', 'galleryLayout', 'profileAlign', 'themeMode',
+          'siteName', 'tagline', 'customDomain', 'maintenanceMode',
+          'maintenanceMessage', 'showSearchBar', 'showPhotoGallery',
+          'showVideoGallery', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /links/{linkId} {
+      allow get: if isValidId(linkId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(linkId) && isAdmin() && isValidLinkItem(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(linkId) && isAdmin() && isValidLinkItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind', 'category', 'title', 'url', 'description', 'platform',
+          'icon', 'thumbnail', 'color', 'isActive', 'isFeatured', 'order',
+          'clicks', 'startDate', 'endDate', 'updatedAt'
+        ]);
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId) && (existing().isVisible == true || isAdmin());
+      allow list: if existing().isVisible == true || isAdmin();
+      allow create: if isValidId(mediaId) && isAdmin() && isValidMediaItem(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(mediaId) && isAdmin() && isValidMediaItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'sourceType', 'title', 'caption', 'storagePath',
+          'mediaUrl', 'thumbnailUrl', 'order', 'isVisible', 'updatedAt'
+        ]);
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    match /analytics/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming());
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}

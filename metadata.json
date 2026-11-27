@@ -1,0 +1,6 @@
+{
+  "name": "LinkWazzAndVenn",
+  "description": "Personal link-in-bio platform for Wazz & Venn — links, photo & video gallery, QR code sharing, theme customization, and admin analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
